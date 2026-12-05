@@ -10,7 +10,8 @@ import mn.edu.must.sqat.GumballMachine.State;
 
 /**
  * Шилжилтийн 100% хамралт: шилжилт бүрд нэг тест.
- * Бэлтгэл нь богино, assert нь очих төлөв, буцаах утга, үлдэгдэл, dispensed, hasCoin.
+ * Бэлтгэл нь богино, assert нь очих төлөв, буцаах утга, үлдэгдэл, dispensed,
+ * hasCoin.
  */
 class GumballMachineTest {
 
@@ -178,5 +179,16 @@ class GumballMachineTest {
         assertFalse(machine.hasCoin());
         assertEquals(3, machine.getGumballs());
         assertEquals(0, machine.getDispensed());
+    }
+
+    @Test
+    void regression_initialOne_insertCoinThenTurnCrank_clearsHasCoin() {
+        GumballMachine machine = new GumballMachine(1);
+        assertTrue(machine.insertCoin());
+        assertTrue(machine.turnCrank());
+        assertEquals(State.SOLD_OUT, machine.getState());
+        assertEquals(0, machine.getGumballs());
+        assertEquals(1, machine.getDispensed());
+        assertFalse(machine.hasCoin());
     }
 }
