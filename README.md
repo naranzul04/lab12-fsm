@@ -49,6 +49,7 @@ stateDiagram-v2
 ```
 
 `refill(n <= 0)`: дурын төлөв дээр өөр рүүгээ буцна, буцаах утга `false`, `gumballs` / `state` / `hasCoin` өөрчлөгдөхгүй.
+
 ## Хэсэг B: Шилжилтийн 100% хамралттай тестүүд
 
 ### Шилжилтийн хүснэгт
@@ -70,9 +71,7 @@ stateDiagram-v2
 | 11 | `SOLD_OUT` | `ejectCoin` | — | `SOLD_OUT` | `soldOut_ejectCoin_staysSoldOut` |
 | 12 | `SOLD_OUT` | `turnCrank` | — | `SOLD_OUT` | `soldOut_turnCrank_staysSoldOut` |
 | 13 | `SOLD_OUT` | `refill(n)` | `[n > 0]` | `IDLE` | `soldOut_refillPositive_goesToIdle` |
-| Нэмэлт | Дурын төлөв | `refill(n)` | `[n <= 0]` | Өөрчлөлтгүй (`false`) | `anyState_refillNonPositive_returnsFalse` |
-
-*(Тэмдэглэл: Хүснэгт дэх тестийн нэрсийг өөрийн `GumballMachineTest.java` доторх бодит `@Test` методуудын нэртэй яг тулгаж шалгаарай.)*
+| Нэмэлт | Дурын төлөв | `refill(n)` | `[n <= 0]` | Өөрчлөлтгүй (`false`) | `anyState_refillNonPositive_unchanged` |
 
 ### Тестийн ажиллуулалт (`results/mvn-test-B.txt`)
 
@@ -92,3 +91,67 @@ stateDiagram-v2
 [INFO] Total time:  7.133 s
 [INFO] Finished at: 2026-12-05T19:59:31+08:00
 [INFO] ------------------------------------------------------------------------
+```
+
+## Хэсэг C: Мини bounded model checker ба сөрөг жишээ
+
+### Инвариант ба хайлтын хүрээ
+* **Инвариант `I1`:** `gumballs >= 0` (бохь хэзээ ч сөрөг тоотой болохгүй).
+* **Инвариант `I2`:** `state == SOLD_OUT <=> gumballs == 0` (`SOLD_OUT` төлөв болон `0` үлдэгдэл харилцан эквивалент).
+* **Инвариант `I3`:** `hasCoin == true <=> state == READY` (`READY` төлөвт л зоос хадгалагдсан байна).
+* **Хайлтын хүрээ:** Эхлэлийн бохийн тоо `0, 1, 3`, үйлдлүүд `insertCoin`, `ejectCoin`, `turnCrank`, `refill(2)`, хайлтын гүн `0..5`. Нийт `4095` дарааллыг шалгасан.
+
+### Алдаатай үеийн гаралт (`results/checker-bug.txt`)
+
+```text
+Checked sequences: 4095
+Violations found: 196
+Shortest counterexample: initialGumballs=1, sequence=[insertCoin, turnCrank], violated=I3 (hasCoin == true <=> state == READY) (state=SOLD_OUT, hasCoin=true, gumballs=0)
+[ERROR] Tests run: 1, Failures: 1, Errors: 0, Skipped: 0, Time elapsed: 0.233 s <<< FAILURE! -- in mn.edu.must.sqat.ExplorerTest
+[ERROR] Failures: 
+[ERROR]   ExplorerTest.exploreBoundedModel:35 Invariant violation(s) found! Shortest: initialGumballs=1, sequence=[insertCoin, turnCrank], violated=I3 (hasCoin == true <=> state == READY) (state=SOLD_OUT, hasCoin=true, gumballs=0) ==> expected: <0> but was: <196>
+```
+
+### Сөрөг жишээний шинжилгээ ба яагаад шилжилтийн тестээс өөр вэ?
+* `initialGumballs=1` үед `insertCoin` хийж `READY` төлөвт орсноор `hasCoin=true`, `gumballs=1` болно. Дараа нь `turnCrank` хийхэд сүүлийн бохь гарч `gumballs=0` ба `state=SOLD_OUT` болсон ч `hasCoin=true` хэвээр үлдэж `I3` зөрчигдсөн (`196` зөрчилтэй дараалал олдсон).
+* Шилжилтийн тест дан шилжилтийг хардаг бол model checker нь үйлдлийн дарааллыг системтэй хайж, сүүлийн бохь гарах үеийн төлөвийн хослолыг автоматаар илрүүлдэг давуу талтай.
+
+## Хэсэг D: Регресс тест, засвар ба баталгаажуулалт
+
+### D1: Регресс тест (`results/mvn-test-regression-red.txt`)
+`GumballMachineTest` дотор `regression_initialOne_insertCoinThenTurnCrank_clearsHasCoin` тестийг нэмж, `GumballMachine.java`-г засахгүйгээр ажиллуулахад `hasCoin` цэвэрлэгдээгүй тул улаан (`BUILD FAILURE`) гарсан.
+
+```text
+[ERROR] Failures: 
+[ERROR]   GumballMachineTest.ready_turnCrank_gumballsEqualsOne_goesToSoldOut:119 expected: <false> but was: <true>
+[ERROR]   GumballMachineTest.regression_initialOne_insertCoinThenTurnCrank_clearsHasCoin:158 expected: <false> but was: <true>
+[INFO] 
+[ERROR] Tests run: 17, Failures: 2, Errors: 0, Skipped: 0
+[INFO] 
+[INFO] ------------------------------------------------------------------------
+[INFO] BUILD FAILURE
+```
+
+### D2: Засвар ба эцсийн баталгаажуулалт (`results/checker-clean.txt`, `results/mvn-test-final.txt`)
+`GumballMachine.turnCrank()` дотор `gumballs == 0` болж `SOLD_OUT` төлөв рүү шилжих хэсэгт `hasCoin = false;` нэмж засварласан. Засварын дараа `ExplorerTest` дээр `4095` дарааллаас `0` зөрчил гарч, `mvn clean test` дээр бүх **18** тест амжилттай давлаа.
+
+```text
+Checked sequences: 4095
+Violations found: 0
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.237 s -- in mn.edu.must.sqat.ExplorerTest
+[INFO] Running mn.edu.must.sqat.GumballMachineTest
+[INFO] Tests run: 17, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.120 s -- in mn.edu.must.sqat.GumballMachineTest
+[INFO] 
+[INFO] Results:
+[INFO] 
+[INFO] Tests run: 18, Failures: 0, Errors: 0, Skipped: 0
+[INFO] 
+[INFO] ------------------------------------------------------------------------
+[INFO] BUILD SUCCESS
+```
+
+## Дүгнэлт
+
+* **FSM ба шилжилтийн тест:** Төлөв, event, guard-ыг тодорхойлсноор кодын бүтцийг загварчлах болон стандарт шилжилтийн тест бичих үндэс бүрдсэн.
+* **Bounded model checking ба регресс:** `0..5` гүнд `4095` дараалал шалгаж, `initialGumballs=1` үеийн `[insertCoin, turnCrank]` сөрөг жишээгээр `I3` инвариантын алдааг илрүүлэн, эхлээд унадаг регресс тест бичиж, дараа нь кодыг засварлан `0` зөрчилтэй болгож баталгаажууллаа.
+* **Хязгаарлалт:** Хайлт нь зөвхөн `0..5` гүн, сонгосон `0, 1, 3` эхлэлийн утга болон `refill(2)` үйлдлээр хязгаарлагдсан тул түүнээс илүү гүн эсвэл өөр оролтын утгуудыг бүрэн хамарсан гэж үзэхгүй.
