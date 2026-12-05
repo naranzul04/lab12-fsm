@@ -49,3 +49,46 @@ stateDiagram-v2
 ```
 
 `refill(n <= 0)`: дурын төлөв дээр өөр рүүгээ буцна, буцаах утга `false`, `gumballs` / `state` / `hasCoin` өөрчлөгдөхгүй.
+## Хэсэг B: Шилжилтийн 100% хамралттай тестүүд
+
+### Шилжилтийн хүснэгт
+
+| № | Эх төлөв | Event | Guard | Очих төлөв | Тестийн нэр |
+| :- | :--- | :--- | :--- | :--- | :--- |
+| Эхлэл 1 | `[*]` | `new GumballMachine(n)` | `[n > 0]` | `IDLE` | `newMachine_nGreaterThanZero_goesToIdle` |
+| Эхлэл 2 | `[*]` | `new GumballMachine(n)` | `[n == 0]` | `SOLD_OUT` | `newMachine_nEqualsZero_goesToSoldOut` |
+| 1 | `IDLE` | `insertCoin` | — | `READY` | `idle_insertCoin_goesToReady` |
+| 2 | `IDLE` | `ejectCoin` | — | `IDLE` | `idle_ejectCoin_staysIdle` |
+| 3 | `IDLE` | `turnCrank` | — | `IDLE` | `idle_turnCrank_staysIdle` |
+| 4 | `IDLE` | `refill(n)` | `[n > 0]` | `IDLE` | `idle_refillPositive_staysIdle` |
+| 5 | `READY` | `insertCoin` | — | `READY` | `ready_insertCoin_staysReady` |
+| 6 | `READY` | `ejectCoin` | — | `IDLE` | `ready_ejectCoin_goesToIdle` |
+| 7 | `READY` | `turnCrank` | `[gumballs > 1]` | `IDLE` | `ready_turnCrank_gumballsGreaterThanOne_goesToIdle` |
+| 8 | `READY` | `turnCrank` | `[gumballs == 1]` | `SOLD_OUT` | `ready_turnCrank_gumballsEqualsOne_goesToSoldOut` |
+| 9 | `READY` | `refill(n)` | `[n > 0]` | `READY` | `ready_refillPositive_staysReady` |
+| 10 | `SOLD_OUT` | `insertCoin` | — | `SOLD_OUT` | `soldOut_insertCoin_staysSoldOut` |
+| 11 | `SOLD_OUT` | `ejectCoin` | — | `SOLD_OUT` | `soldOut_ejectCoin_staysSoldOut` |
+| 12 | `SOLD_OUT` | `turnCrank` | — | `SOLD_OUT` | `soldOut_turnCrank_staysSoldOut` |
+| 13 | `SOLD_OUT` | `refill(n)` | `[n > 0]` | `IDLE` | `soldOut_refillPositive_goesToIdle` |
+| Нэмэлт | Дурын төлөв | `refill(n)` | `[n <= 0]` | Өөрчлөлтгүй (`false`) | `anyState_refillNonPositive_returnsFalse` |
+
+*(Тэмдэглэл: Хүснэгт дэх тестийн нэрсийг өөрийн `GumballMachineTest.java` доторх бодит `@Test` методуудын нэртэй яг тулгаж шалгаарай.)*
+
+### Тестийн ажиллуулалт (`results/mvn-test-B.txt`)
+
+Нийт **16** тест ажиллаж (`Tests run: 16, Failures: 1, Errors: 0, Skipped: 0`), `ready_turnCrank_gumballsEqualsOne_goesToSoldOut` тестийн 119-р мөр дээр `assertFalse(machine.hasCoin())` унаж (`expected: <false> but was: <true>`), кодын алдааг шууд илрүүлсэн.
+
+```text
+[INFO] Results:
+[INFO] 
+[ERROR] Failures: 
+[ERROR]   GumballMachineTest.ready_turnCrank_gumballsEqualsOne_goesToSoldOut:119 expected: <false> but was: <true>
+[INFO] 
+[ERROR] Tests run: 16, Failures: 1, Errors: 0, Skipped: 0
+[INFO] 
+[INFO] ------------------------------------------------------------------------
+[INFO] BUILD FAILURE
+[INFO] ------------------------------------------------------------------------
+[INFO] Total time:  7.133 s
+[INFO] Finished at: 2026-12-05T19:59:31+08:00
+[INFO] ------------------------------------------------------------------------
