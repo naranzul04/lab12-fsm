@@ -1,5 +1,6 @@
 target/
 .idea/
 .vscode/
+.cursor/
 .DS_Store
 *.class
